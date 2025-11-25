@@ -1,0 +1,53 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-playground/validator/v10"
+)
+
+var Validate *validator.Validate
+
+func init() {
+	Validate = validator.New(validator.WithRequiredStructEnabled())
+}
+
+func writeJSON(w http.ResponseWriter, status int, data any) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	return json.NewEncoder(w).Encode(data)
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, data any) error {
+	maxBytes := 1_048_578 // 1mb
+	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes))
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	return decoder.Decode(data)
+}
+
+type responseEnvelope struct {
+	Status  string `json:"status"`
+	Message string `json:"message,omitempty"`
+	Data    any    `json:"data,omitempty"`
+}
+
+func writeJSONError(w http.ResponseWriter, status int, message string) error {
+	env := responseEnvelope{
+		Status:  "error",
+		Message: message,
+	}
+	return writeJSON(w, status, &env)
+}
+
+func (app *application) jsonResponse(w http.ResponseWriter, status int, message string, data any) error {
+	env := responseEnvelope{
+		Status:  "success",
+		Message: message,
+		Data:    data,
+	}
+	return writeJSON(w, status, &env)
+}
